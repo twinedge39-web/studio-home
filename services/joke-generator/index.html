@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Random Joke Generator | Studio Home</title>
+  <link rel="stylesheet" href="../../assets/styles/studio.css">
+  <style>
+    :root {
+      --studio-page-width: 720px;
+    }
+
+    body {
+      margin: 0;
+      color: #f5fbff;
+      font-family: system-ui, sans-serif;
+      line-height: 1.7;
+      background:
+        linear-gradient(rgba(8, 36, 63, 0.86), rgba(8, 36, 63, 0.86)),
+        url("../../assets/pictures/site/gitty-back-staggered.webp") repeat,
+        #0b3155;
+      background-size: auto, 720px 720px, auto;
+    }
+
+    a {
+      color: #c7e2f1;
+    }
+
+    nav a {
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 24px 0 18px;
+      font-size: clamp(1.9rem, 5vw, 3rem);
+      line-height: 1.1;
+    }
+
+    #joke {
+      min-height: 4em;
+      margin: 0 0 18px;
+      padding: 16px;
+      border: 1px solid rgba(208, 220, 230, 0.24);
+      border-radius: 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: rgba(8, 34, 60, 0.76);
+    }
+
+    .joke-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 8px 20px;
+      border: 0;
+      border-radius: 6px;
+      background: #74b96d;
+      color: #11304b;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:hover:enabled {
+      background: #94cd8e;
+    }
+
+    button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    #copy-joke {
+      border: 1px solid #a5bfcf;
+      background: transparent;
+      color: #f5fbff;
+    }
+
+    #copy-joke:hover:enabled {
+      background: rgba(245, 251, 255, 0.12);
+    }
+
+    #copy-joke:disabled {
+      cursor: default;
+    }
+
+    #copy-status {
+      margin: 0;
+      color: #c7e2f1;
+      font-size: 0.9rem;
+    }
+
+    #copy-status:not(:empty) {
+      margin-top: 8px;
+    }
+
+    footer {
+      margin-top: 16px;
+      font-size: 0.85rem;
+    }
+
+    .jester-art {
+      display: block;
+      width: min(var(--studio-page-width), calc(100% - 32px));
+      height: auto;
+      margin: 0 auto 32px;
+      border-radius: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .jester-art {
+        width: min(calc(100% - 24px), 560px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="studio-page">
+    <nav><a href="../">Back to Services</a></nav>
+    <h1>Random Joke Generator</h1>
+    <p id="joke" role="status">Click Get Joke to see a random joke.</p>
+    <div class="joke-actions">
+      <button id="fetch-joke" type="button">Get Joke</button>
+      <button id="copy-joke" type="button" disabled>Copy for AI</button>
+    </div>
+    <p id="copy-status" role="status"></p>
+    <footer>Jokes from <a href="https://jokeapi.dev/">JokeAPI</a></footer>
+  </main>
+  <img class="jester-art" src="../../assets/pictures/site/gitty-jester.webp"
+       width="960" height="1040" alt="Gitty in a jester costume, taking the stage under a warm spotlight.">
+
+  <script>
+    const joke = document.getElementById('joke');
+    const button = document.getElementById('fetch-joke');
+    const copyButton = document.getElementById('copy-joke');
+    const copyStatus = document.getElementById('copy-status');
+    const endpoint = 'https://v2.jokeapi.dev/joke/Any?lang=en&safe-mode';
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      copyButton.disabled = true;
+      copyStatus.textContent = '';
+      joke.textContent = 'Loading…';
+
+      try {
+        const response = await fetch(endpoint, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+          throw new Error(`JokeAPI returned HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        if (!data.error && data.type === 'single' && typeof data.joke === 'string') {
+          joke.textContent = data.joke;
+        } else if (!data.error && data.type === 'twopart' &&
+                   typeof data.setup === 'string' && typeof data.delivery === 'string') {
+          joke.textContent = `${data.setup}\n\n${data.delivery}`;
+        } else {
+          throw new Error('JokeAPI did not return a joke');
+        }
+        copyButton.disabled = false;
+      } catch {
+        joke.textContent = 'Could not load a joke. Please try again.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    copyButton.addEventListener('click', async () => {
+      const original = joke.textContent;
+      const prompt = '次の英語のジョークを解釈し、どこがおもしろいのか、英語と日本語で解説してください。';
+      let message;
+
+      try {
+        await navigator.clipboard.writeText(`${prompt}\n\n${original}`);
+        message = 'Copied. Paste into your AI chat.';
+      } catch {
+        message = 'Copy failed. Select the joke text to copy it manually.';
+      }
+
+      if (!copyButton.disabled && joke.textContent === original) {
+        copyStatus.textContent = message;
+      }
+    });
+  </script>
+</body>
+</html>
